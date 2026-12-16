@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="../../src/ui/style.css">
+<style>
+html, body { background: transparent; }
+body { width: 100vw; height: 100vh; min-height: 0; overflow: hidden; }
+#art { position: absolute; inset: 0; background: center / cover; }
+#words { position: absolute; text-shadow: 0 .06em .5em rgb(23 19 29 / .75); }
+h1 { font-size: 1em; letter-spacing: -.03em; line-height: .95; }
+p { color: var(--text); font-size: .36em; font-weight: 600; margin-top: .5em; }
+.capsule #words { inset: 560px 0 auto; text-align: center; font-size: 88px; }
+.header #words { inset: 0 0 0 48%; display: grid; align-content: center; font-size: 84px; }
+.logo #words { inset: 0; display: grid; place-content: center; text-align: center; font-size: 96px; }
+</style>
+<div id="art"></div><div id="words" hidden><h1>itch.io<br>launcher</h1><p>for Steam Frame</p></div>
+<script type="module">
+const name = location.hash.slice(1), picture = { capsule: 'capsule', header: 'header', hero: 'wide' }[name];
+document.body.className = name;
+document.querySelector('#words').hidden = name === 'hero'; // Steam puts the logo over it
+if (picture) {
+  const image = new Image(); image.src = `pictures/${picture}.png`; await image.decode();
+  document.querySelector('#art').style.backgroundImage = `url(${image.src})`;
+}
+await document.fonts.ready; document.title = 'ready';
+</script>

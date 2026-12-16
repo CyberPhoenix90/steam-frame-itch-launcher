@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.itch.frametest.vr">
+  <!-- The same markers Quest games carry. -->
+  <uses-feature android:name="android.hardware.vr.headtracking" android:required="true" android:version="1"/>
+  <uses-permission android:name="org.khronos.openxr.permission.OPENXR"/>
+  <uses-permission android:name="org.khronos.openxr.permission.OPENXR_SYSTEM"/>
+  <application android:label="itch-frame Android VR test" android:hasCode="false">
+    <meta-data android:name="com.oculus.supportedDevices" android:value="quest|quest2|quest3"/>
+    <activity android:name="android.app.NativeActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape"
+        android:configChanges="screenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation|uiMode|density" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+      <meta-data android:name="android.app.lib_name" android:value="hello_xr"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+        <category android:name="com.oculus.intent.category.VR"/>
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

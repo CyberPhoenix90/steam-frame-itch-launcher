@@ -1,0 +1,20 @@
+{
+  "name": "steam-frame-itch-launcher",
+  "version": "0.2.1",
+  "description": "An unofficial itch.io launcher for the Steam Frame: browser, Windows, Linux, Android and VR games",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "cli": "ELECTRON_RUN_AS_NODE=1 electron bin/cli.js",
+    "test": "node --test test/*.test.js",
+    "release": "scripts/release.sh",
+    "deploy": "scripts/deploy-frame.sh"
+  },
+  "devDependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "electron": "45.7.0"
+  }
+}
