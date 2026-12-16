@@ -7,7 +7,8 @@ set -euo pipefail
 name='itch.io launcher'
 lib=$HOME/.local/lib/itch-frame data=$HOME/.local/share/itch-frame
 itch=$lib/current/itch-frame.sh
-if [[ ! -t 1 && -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v kdialog >/dev/null; then window=1; else window=0; fi
+# Not when it finishes later, in the background: nobody expects a dialog then, and it would wait for an answer.
+if [[ -z ${ITCH_FRAME_LATER:-} && ! -t 1 && -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v kdialog >/dev/null; then window=1; else window=0; fi
 die() { echo "$1" >&2; ((window)) && kdialog --title "$name" --error "$1" >/dev/null 2>&1; exit 1; }
 
 question='Should the games you installed with it stay? They still start from your Steam library.'
@@ -28,11 +29,22 @@ esac
 # find also fails when a process ends while it looks, so only what it prints counts.
 in_use=$(find /proc -maxdepth 2 -name exe -uid "$EUID" -lname "$lib/*" 2>/dev/null || true)
 [[ -z $in_use ]] || die 'The launcher is still open. Close it first.'
-"$itch" remove-from-steam || die 'Steam has to be running, outside desktop mode, so that the launcher can be taken out of your library.'
+later=$(dirname "$(readlink -f "$0")")/later.sh
+if ! "$itch" remove-from-steam 2>/dev/null; then
+  [[ -z ${ITCH_FRAME_LATER:-} ]] || exit 1 # tried again soon
+  # In desktop mode Steam does not let programs change its library.
+  if ((all)); then choice=--all; else choice=--keep; fi
+  "$later" "$lib/current/uninstall.sh" "$choice"
+  done="$name is removed as soon as you return to gaming mode."
+  echo "$done"
+  ((window)) && kdialog --title "$name" --msgbox "$done" >/dev/null 2>&1
+  exit 0
+fi
 if ((all)); then
   "$itch" list | while read -r id _; do "$itch" remove "$id" </dev/null; done
   rm -rf "$data" "${XDG_CONFIG_HOME:-$HOME/.config}/itch-frame"
 fi
+[[ -n ${ITCH_FRAME_LATER:-} ]] || "$later" --cancel
 rm -f "$HOME/.local/bin/itch-frame" "$HOME/.local/share/applications/itch-frame-uninstall.desktop"
 rm -rf "$lib"
 done="$name is removed."

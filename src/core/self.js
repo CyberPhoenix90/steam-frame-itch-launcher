@@ -18,6 +18,7 @@ const note = () => { try { return JSON.parse(fs.readFileSync(noteFile, 'utf8'));
 export async function addLauncher({ onlyIfThere = false } = {}) {
   let appid = await steam.findTitle(startScript);
   if (appid === null && onlyIfThere) return null;
+  if (appid === null && steam.inShortcutsFile(startScript)) throw new Error('Steam is still loading its library');
   if (appid !== null && note().appid === appid && note().version === version) return appid;
   appid = await steam.putTitle({ appid, name: NAME, program: startScript });
   for (const place of ['capsule', 'header', 'hero', 'logo']) await steam.setArtwork(appid, place, fs.readFileSync(path.join(assets, 'steam', `${place}.png`)));

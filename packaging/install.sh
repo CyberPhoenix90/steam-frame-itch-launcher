@@ -1,8 +1,8 @@
 #!/bin/bash
 # Installs the itch.io launcher on a Steam Frame, or updates it. This file holds the whole program.
 #
-#   bash itch-frame-@VERSION@-setup.sh             install or update
-#   bash itch-frame-@VERSION@-setup.sh --extract DIR   only unpack it, to look inside
+#   bash itch-frame-setup.sh                 install or update
+#   bash itch-frame-setup.sh --extract DIR   only unpack it, to look inside
 #
 # No root, no password, no Developer Mode. Everything goes into your home folder, which SteamOS updates
 # leave alone:
@@ -77,20 +77,13 @@ for old in "$lib"/versions/*/; do
   [[ -n $in_use ]] || rm -rf "$old"
 done
 
-# In desktop mode Steam only takes its own "add this program" request, which it honours if this file exists.
-# (steamos-add-to-steam does the same, but with the path of this version, which the next update removes.)
-add_by_request() {
-  pgrep -x steam >/dev/null || return 1
-  grep -qsF "$lib/current/itch-frame.sh" "$HOME"/.local/share/Steam/userdata/*/config/shortcuts.vdf && return 0
-  touch /tmp/addnonsteamgamefile
-  steam "steam://addnonsteamgame/$(sed 's|%|%25|g; s|/|%2F|g; s| |%20|g' <<<"$lib/current/itch-frame.sh")" >/dev/null 2>&1
-}
-if "$lib/current/itch-frame.sh" add-to-steam; then
+"$target/later.sh" --cancel # whatever an earlier run still had to do
+if "$lib/current/itch-frame.sh" add-to-steam 2>/dev/null; then
   done="$name $version is installed. You find it in your Steam library, under Non-Steam."
-elif add_by_request; then
-  done="$name $version is installed. You find it in your Steam library as \"itch-frame.sh\", under Non-Steam. It gets its name and pictures when you first open it."
 else
-  done="$name $version is installed, but Steam is not running. Start Steam and run this installer again, so that it can add the launcher to your library."
+  # In desktop mode Steam does not let programs into its library.
+  "$target/later.sh" "$lib/current/itch-frame.sh" add-to-steam
+  done="$name $version is installed. Now return to gaming mode: it appears in your Steam library by itself within a minute, under Non-Steam."
 fi
 say "$done"
 ((window)) && kdialog --title "$name" --msgbox "$done" >/dev/null 2>&1

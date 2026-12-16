@@ -7,7 +7,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { home } from './platform.js';
+import { home, steamRoot } from './platform.js';
+
+const address = () => `http://127.0.0.1:${process.env.ITCH_FRAME_STEAM_PORT || 8080}/json`;
 
 export function steamRunning() {
   try { process.kill(Number(fs.readFileSync(path.join(home, '.steam/steam.pid'), 'utf8')), 0); return true; } catch { return false; }
@@ -16,7 +18,7 @@ export function steamRunning() {
 /** Runs JavaScript in the Steam client's UI and returns its result. */
 export async function evaluate(expression, timeout = 10_000) {
   let targets;
-  try { targets = await (await fetch('http://127.0.0.1:8080/json', { signal: AbortSignal.timeout(3000) })).json(); } catch { throw new Error(steamRunning() ? 'in desktop mode Steam does not take games from the launcher; switch back first' : 'the Steam client is not running'); }
+  try { targets = await (await fetch(address(), { signal: AbortSignal.timeout(3000) })).json(); } catch { throw new Error(steamRunning() ? 'in desktop mode Steam does not take games from the launcher; switch back first' : 'the Steam client is not running'); }
   const url = targets.find(t => t.title === 'SharedJSContext')?.webSocketDebuggerUrl;
   if (!url) throw new Error('the Steam client is still starting');
   const socket = new WebSocket(url);
@@ -36,7 +38,11 @@ export async function evaluate(expression, timeout = 10_000) {
   } finally { socket.close(); }
 }
 /** Calls a function inside the Steam client with plain values. */
-const inSteam = (f, ...args) => evaluate(`(${f})(${args.map(a => JSON.stringify(a ?? null)).join(',')})`);
+const inSteam = (f, ...args) => evaluate(`(() => {
+  // Before that its library looks empty, and we would add everything again.
+  if (globalThis.App?.GetServicesInitialized?.() === false) throw new Error('still starting');
+  return (${f})(${args.map(a => JSON.stringify(a ?? null)).join(',')});
+})()`);
 
 const isOurs = appid => inSteam(`id => appStore.allApps.some(a => a.appid === id && a.app_type === 0x40000000)`, appid);
 
@@ -72,6 +78,12 @@ export const findTitle = program => inSteam(`async program => {
   }
   return null;
 }`, program);
+
+/** Whether Steam's own file lists a title that runs this program. Steam may know of it before its library is loaded. */
+export function inShortcutsFile(program) {
+  const users = path.join(steamRoot, 'userdata');
+  try { return fs.readdirSync(users).some(user => { try { return fs.readFileSync(path.join(users, user, 'config/shortcuts.vdf')).includes(program); } catch { return false; } }); } catch { return false; }
+}
 
 export const removeTitle = appid => inSteam(`async id => {
   if (!appStore.allApps.some(a => a.appid === id && a.app_type === 0x40000000)) return;
