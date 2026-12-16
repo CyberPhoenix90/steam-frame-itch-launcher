@@ -37,10 +37,11 @@ Developer Mode, starts games only from `~/devkit-game` and names them `Devkit Ga
 
 ## Installing without root
 
-`/home` is a partition of its own, which system updates do not touch; the rest of the system is read-only. Desktop mode
-starts Steam as `steam -silent -vrdisable -deckard`, without the debugging option, so the port should be missing there. What needs
-Steam then waits in a systemd user service (`packaging/later.sh`), which tries every 10 s, also after a restart, until
-Steam listens again. Tested with the port blocked, not yet in desktop mode itself.
+`/home` is a partition of its own, which system updates do not touch; the rest of the system is read-only. The
+desktop is not a separate mode as on the Steam Deck: "Desktop" in the Frame's app launcher runs `steamos-nested-desktop`, a
+1280x800 Plasma session in a window, while Steam and gamescope keep running. So the installer reaches Steam from there as from anywhere.
+Programs in that window inherit Steam's environment for games, but have a session bus and an `XDG_RUNTIME_DIR` of their own
+(`$XDG_RUNTIME_DIR/nested_plasma`), so `systemctl --user` does not reach the headset's services.
 
 Steam's UI answers before its library is loaded, and `appStore` is then empty. Anything that looks for an existing title
 first has to wait for `App.GetServicesInitialized()`.

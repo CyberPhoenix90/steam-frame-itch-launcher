@@ -77,14 +77,12 @@ for old in "$lib"/versions/*/; do
   [[ -n $in_use ]] || rm -rf "$old"
 done
 
-"$target/later.sh" --cancel # whatever an earlier run still had to do
-if "$lib/current/itch-frame.sh" add-to-steam 2>/dev/null; then
-  done="$name $version is installed. You find it in your Steam library, under Non-Steam."
-else
-  # In desktop mode Steam does not let programs into its library.
-  "$target/later.sh" "$lib/current/itch-frame.sh" add-to-steam
-  done="$name $version is installed. Now return to gaming mode: it appears in your Steam library by itself within a minute, under Non-Steam."
-fi
+done=
+for wait in 0 5 5 10 10; do # Steam may just be starting
+  sleep "$wait"
+  if problem=$("$lib/current/itch-frame.sh" add-to-steam 2>&1); then done="$name $version is installed. You find it in your Steam library, under Non-Steam."; break; fi
+done
+[[ -n $done ]] || die "$name $version is installed, but could not be added to your Steam library: ${problem#itch-frame: }. Run this installer again once Steam is ready."
 say "$done"
 ((window)) && kdialog --title "$name" --msgbox "$done" >/dev/null 2>&1
 exit 0

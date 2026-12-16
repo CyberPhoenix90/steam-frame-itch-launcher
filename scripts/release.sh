@@ -20,7 +20,7 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/tree/app" dist/release
 cp -a "$electron" "$work/tree/electron"
 cp -a --parents src bin assets package.json "$work/tree/app/"
-install -m 755 packaging/{itch-frame,uninstall,later}.sh "$work/tree/"
+install -m 755 packaging/{itch-frame,uninstall}.sh "$work/tree/"
 tar --create --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --directory "$work/tree" . | zstd -19 -T0 --quiet -o "$work/program"
 checksum=$(sha256sum "$work/program" | cut -d' ' -f1)
 
