@@ -69,18 +69,6 @@ Lepton is Android 11 (API 30), arm64-v8a only; other APKs are refused at install
 empty `lepton-show-flatscreen` file beside the APK. Known from others' tests, not ours: it has no clipboard
 service, so older Godot (4.3), SDL2 and Jetpack Compose (before 1.11) apps crash.
 
-## itch.io
-
-A browser whose user agent contains "itch" is taken for itch's own app and gets `itch://install` links in
-place of downloads, so the itch.io view calls itself FrameLauncher.
-
-## Why Electron and not Mirage
-
-Browser games need a Chromium on the headset anyway, and Mirage cooks its fonts ahead of time while itch
-titles can be in any script. Electron also uses SteamOS's own GPU driver, unlike the Chromium Flatpak, whose
-driver is linked to GPU hangs in the Aurora notes. Mirage remains the natural choice for an immersive
-library: everything in `src/core` is usable from outside the window through `bin/cli.js`.
-
 ### Quest games
 
 Khronos' OpenXR sample, packed as a Quest-style APK, became the VR scene through Lepton. SteamVR's own OpenXR runtime
@@ -135,6 +123,18 @@ What else decides whether one runs:
   services (accounts, entitlement checks, some multiplayer), which are not part of Lepton.
 
 Lepton shares the user's Documents, Downloads and Videos folders with every Android app it runs.
+
+## itch.io
+
+A browser whose user agent contains "itch" is taken for itch's own app and gets `itch://install` links in
+place of downloads, so the itch.io view calls itself FrameLauncher.
+
+## Why Electron
+
+Browser games need a Chromium on the headset anyway, and itch.io titles can be in any script, which a browser
+draws without help. Electron also uses SteamOS's own GPU driver, unlike the Chromium Flatpak, whose driver has
+been linked to GPU hangs on the Frame. A launcher made for VR could come later: everything in `src/core` is
+usable from outside the window through `bin/cli.js`.
 
 ## Following a game
 
