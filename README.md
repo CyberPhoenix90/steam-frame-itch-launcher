@@ -3,6 +3,22 @@
 Browse [itch.io](https://itch.io) in the headset, download a game with itch's own button, and play it: browser games,
 Windows, Linux, Android and VR, including games made for Quest. Unofficial; not made by itch.io or Valve.
 
+![The library: WolfSharp and Open Saber, both Quest VR games, and the launcher's test programs](docs/images/library.webp)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/game.webp" alt="A game's page: Open Saber, its Play button, what it runs with and what was changed for the Frame"></td>
+<td width="50%"><img src="docs/images/discover.webp" alt="Discover: search itch.io, or start from VR games, Quest games, browser games and more"></td>
+</tr>
+<tr>
+<td>Every game has a page that says how it runs. Games made for Quest are changed where needed to run on the Frame.</td>
+<td>Find games on itch.io itself, in the launcher, and download them with itch's own button. They install by themselves.</td>
+</tr>
+</table>
+
+Installed games also show up in Steam's library, so they start without the launcher too. The pictures are at the size of
+the launcher's window in the headset (1280x720), with the library of a real Frame.
+
 ## Install
 
 Everything happens in the headset. No PC, no password, no Developer Mode.
@@ -47,6 +63,8 @@ Saves of Windows and Android games are where Steam keeps them, in `steamapps/com
 | Android, Quest | Lepton; adapted at install where needed, see [findings](docs/frame-findings.md) |
 
 These are Steam's own tools. "This Frame" in the launcher shows which are there and offers to install the others.
+
+<img src="docs/images/frame.webp" alt="This Frame: every kind of game and the Steam tool that runs it, all ready" width="640">
 
 Seen working on SteamOS 0.5.11: a test program of every type, and Open Saber (Quest). Not tried: Windows VR games, and
 Quest games that depend on Meta's accounts or on seeing the room.
