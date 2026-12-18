@@ -1,6 +1,6 @@
 {
   "name": "steam-frame-itch-launcher",
-  "version": "0.2.3",
+  "version": "0.2.6",
   "description": "An unofficial itch.io launcher for the Steam Frame: browser, Windows, Linux, Android and VR games",
   "repository": "github:CyberPhoenix90/steam-frame-itch-launcher",
   "private": true,

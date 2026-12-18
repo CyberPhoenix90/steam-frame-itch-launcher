@@ -15,6 +15,7 @@ import { portFor, serve } from './core/webserver.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** The places on itch.io that our pages link to. */
 const PLACES = {
+  home: 'https://itch.io/',
   all: 'https://itch.io/games/free',
   vr: 'https://itch.io/games/free/tag-virtual-reality',
   quest: 'https://itch.io/games/free/tag-oculus-quest',
@@ -38,6 +39,8 @@ if (!app.requestSingleInstanceLock()) app.quit();
 let showing = 'home', fullscreen = false, bar = 76;
 /** The itch.io view: the game page last seen, and whether the page in view has a browser game. */
 let lastGamePage = null, hasWebGame = false;
+/** Whether itch.io is loading, whether our own page stands in for it until it has something to show, and why it failed. */
+let loading = false, covered = false, failed = null;
 /** How each started game is doing: {state, text, since, seen, stop}. Failures stay until the next start. @type {Map<string, object>} */
 const activity = new Map();
 /** @type {Map<string, {name:string, received:number, total:number, installing:boolean, item:Electron.DownloadItem}>} */
@@ -49,7 +52,7 @@ const state = () => ({
   machine: { ...describe(), app: app.getVersion() }, steam: onFrame ? steamRunning() : null, runtimes: runtimes(),
   games: library.list().map(({ directory, target, targets, online, ...game }) => ({ ...game, online: !!online })),
   showing, fullscreen, playing: playing && { id: playing.game.id, title: playing.game.title },
-  store: { open: !!store, back: !!store?.webContents.navigationHistory.canGoBack(), game: hasWebGame },
+  store: { open: !!store, back: !!store?.webContents.navigationHistory.canGoBack(), game: hasWebGame, loading, covered, failed },
   activity: Object.fromEntries([...activity].map(([id, { state, text, since, seen }]) => [id, { state, text, since, seen }])),
 });
 const refresh = () => send('state', state());
@@ -59,13 +62,13 @@ function layout() {
   const [width, height] = window.getContentSize();
   const top = fullscreen ? 0 : bar;
   const bounds = { x: 0, y: top, width, height: height - top };
-  for (const [view, name] of [[store, 'store'], [playing?.view, 'game']]) { view?.setBounds(bounds); view?.setVisible(showing === name); }
+  for (const [view, name] of [[store, 'store'], [playing?.view, 'game']]) { view?.setBounds(bounds); view?.setVisible(showing === name && !(view === store && (covered || failed))); }
 }
 function show(what) {
   showing = what;
   if (what !== 'game') fullscreen = false;
   layout();
-  (what === 'store' ? store : what === 'game' ? playing.view : window).webContents.focus();
+  (what === 'store' && !covered && !failed ? store : what === 'game' ? playing.view : window).webContents.focus();
   refresh();
 }
 /** Shows a game's own page. */
@@ -74,6 +77,7 @@ const open = id => { show('home'); send('open', id); };
 // --- itch.io, as the user's own signed-in browser ---------------------------
 
 function openStore(url) {
+  const current = store && !loading && !failed && store.webContents.getURL() === url; // not asked for again
   if (!store) {
     store = new WebContentsView({ webPreferences: { partition: 'persist:itch', sandbox: true } });
     store.setBackgroundColor('#17131d');
@@ -97,17 +101,29 @@ function openStore(url) {
       });
       contents.once('did-navigate', close); // left unused
     });
+    const change = values => {
+      const stoodIn = covered || failed;
+      ({ loading = loading, covered = covered, failed = failed } = values);
+      if (stoodIn && !covered && !failed && showing === 'store') show('store'); else { layout(); refresh(); }
+    };
+    contents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => { if (isMainFrame && !isSameDocument) change({ loading: true, covered: covered || !!failed, failed: null }); });
+    contents.on('did-navigate', () => change({ covered: false }));
+    contents.on('dom-ready', () => change({ loading: false }));
+    contents.on('did-stop-loading', () => change({ loading: false, covered: false })); // also after a download, which leaves the page
     contents.on('did-navigate', (_e, target) => { lastGamePage = itch.gamePage(target) ?? lastGamePage; hasWebGame = false; refresh(); });
     contents.on('dom-ready', async () => {
       if (!itch.gamePage(contents.getURL())) return;
       hasWebGame = await contents.executeJavaScript(`!!document.querySelector('[data-iframe], iframe#game_drop, .html_embed_widget iframe')`).catch(() => false);
       refresh();
     });
-    contents.on('did-fail-load', (_e, code, description, _url, main) => { if (main && code !== -3) notice(`itch.io could not be opened: ${description}`, 'error'); });
+    contents.on('did-fail-load', (_e, code, description, _url, main) => { if (main && code !== -3) change({ loading: false, failed: description }); });
     contents.session.on('will-download', (_e, item) => receive(item));
     window.contentView.addChildView(store);
-    contents.loadURL(url ?? PLACES.all);
-  } else if (url) store.webContents.loadURL(url);
+  }
+  if (!current) {
+    covered ||= showing !== 'store'; // not the page from last time
+    store.webContents.loadURL(url);
+  } else if (url === PLACES.home) store.webContents.executeJavaScript('scrollTo(0, 0)').catch(() => {});
   show('store');
 }
 
@@ -227,8 +243,8 @@ function track(id, { state, text = null }) {
 const actions = {
   state: () => { sendDownloads(); return state(); },
   home: () => show('home'),
-  /** A place on itch.io: one of ours by name, a game page, or nothing to go on where we were. */
-  store: where => openStore(PLACES[where] ?? (typeof where === 'string' ? itch.gamePage(where) ?? undefined : undefined)),
+  /** A place on itch.io: one of ours by name, or a game page. */
+  store: where => openStore(PLACES[where] ?? itch.gamePage(String(where)) ?? PLACES.home),
   search: text => openStore(`https://itch.io/search?${new URLSearchParams({ q: String(text).slice(0, 200) })}`),
   back: () => store?.webContents.navigationHistory.goBack(),
   reload: () => store?.webContents.reload(),

@@ -1,4 +1,4 @@
-// A small creature made of squares for every game without a cover.
+// Pictures made of squares: a few icons, and a small creature for every game without a cover.
 function draw(rows, className) {
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', `0 0 ${rows[0].length} ${rows.length}`);
@@ -10,6 +10,12 @@ function draw(rows, className) {
   svg.append(path);
   return svg;
 }
+
+const ICONS = {
+  back: ['...#...', '..##...', '.##....', '#######', '.##....', '..##...', '...#...'],
+  play: ['##....', '###...', '####..', '#####.', '######', '#####.', '####..', '###...', '##....'],
+};
+export const icon = name => draw(ICONS[name], 'icon');
 
 export function hash(text) {
   let h = 2166136261;

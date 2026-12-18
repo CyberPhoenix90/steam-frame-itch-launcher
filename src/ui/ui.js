@@ -1,5 +1,5 @@
 import { artwork } from './artwork.js';
-import { creature, hue } from './pixels.js';
+import { creature, hue, icon } from './pixels.js';
 
 const $ = selector => document.querySelector(selector);
 const act = (name, ...args) => window.launcher.do(name, ...args);
@@ -8,7 +8,7 @@ const RUNS = { web: 'Browser game', android: 'Android', windows: 'Windows', 'lin
 const kind = game => game.vr ? (game.kind === 'android' ? 'Quest VR' : 'VR') : RUNS[game.kind];
 
 /** Where we are in our own pages: {page: 'library'|'game'|'discover'|'frame', id?}. */
-let route = { page: 'library' }, state = null, filter = 'all', drawn = '';
+let route = { page: 'library' }, state = null, filter = 'all', sought = '', drawn = '';
 
 // --- building blocks ----------------------------------------------------------
 
@@ -19,7 +19,7 @@ function element(tag, properties = {}, ...children) {
   return node;
 }
 const button = (text, onclick, className = '', more = {}) => element('button', { type: 'button', onclick, className, ...more }, text);
-const go = (page, id) => { route = { page, id }; act('home'); render(); $('#page').scrollTo(0, 0); window.scrollTo(0, 0); };
+const go = (page, id) => { route = { page, id }; if (state) state.showing = 'home'; act('home'); render(); $('#page').scrollTo(0, 0); window.scrollTo(0, 0); };
 
 /** A game's cover, or its creature while there is none. */
 function picture(game) {
@@ -36,6 +36,8 @@ const when = iso => {
   const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 864e5);
   return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? `${days} days ago` : new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 };
+/** The same, inside a sentence. */
+const ago = iso => when(iso).replace(/^(Today|Yesterday)$/, day => day.toLowerCase());
 const size = bytes => bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`;
 const play = game => { go('game', game.id); act('play', game.id); };
 const busy = game => ['loading', 'running'].includes(state.activity[game.id]?.state);
@@ -59,10 +61,10 @@ function library() {
     element('section', { className: 'lead' },
       element('button', { className: 'cover', type: 'button', tabIndex: -1, ariaHidden: 'true', onclick: () => go('game', first.id) }, picture(first)),
       element('div', {},
-        element('p', { className: 'kind' }, first.playedAt ? 'Play again' : 'Just added'),
         element('h1', {}, first.title),
+        element('p', { className: 'kind' }, element('span', { className: first.vr ? 'vr' : '' }, kind(first)), first.playedAt ? `, played ${ago(first.playedAt)}` : `, added ${ago(first.installedAt)}`),
         element('div', { className: 'actions' },
-          busy(first) ? button('Show', () => go('game', first.id), 'primary') : button('Play', () => play(first), 'primary', { disabled: !state.runtimes[first.kind].ok }),
+          busy(first) ? button('Show', () => go('game', first.id), 'primary wide') : state.runtimes[first.kind].ok && button([icon('play'), 'Play'], () => play(first), 'primary wide'),
           button('Details', () => go('game', first.id))))),
     element('div', { className: 'heading' }, element('h2', {}, 'All games'),
       shown.length > 2 && element('div', { className: 'filters', role: 'group', ariaLabel: 'Show' }, ...shown.map(([name, [label]]) =>
@@ -73,24 +75,24 @@ function library() {
 
 function tile(game) {
   const now = state.activity[game.id];
-  const node = element('li', { className: 'tile' },
-    element('button', { type: 'button', className: 'cover', data: { focus: game.id }, ariaLabel: `${game.title}, ${kind(game)}`, onclick: () => go('game', game.id), onfocus: () => glow(game), onmouseenter: () => glow(game) },
-      picture(game),
-      now && element('span', { className: `flag ${now.state}` }, now.state === 'failed' ? 'Did not start' : now.state === 'running' ? 'Running' : 'Starting')),
-    element('div', { className: 'caption' },
-      element('div', {}, element('h3', {}, game.title), element('p', { className: game.vr ? 'vr' : '' }, kind(game))),
-      !now && state.runtimes[game.kind].ok && button('Play', () => play(game), 'quick', { ariaLabel: `Play ${game.title}` })));
-  return node;
+  return element('li', { className: 'tile' },
+    element('div', { className: 'box' },
+      element('button', { type: 'button', className: 'cover', data: { focus: game.id }, ariaLabel: `${game.title}, ${kind(game)}`, onclick: () => go('game', game.id), onfocus: () => glow(game), onmouseenter: () => glow(game) },
+        picture(game),
+        now && element('span', { className: `flag ${now.state}` }, now.state === 'failed' ? 'Did not start' : now.state === 'running' ? 'Running' : 'Starting')),
+      !busy(game) && state.runtimes[game.kind].ok && button(icon('play'), () => play(game), 'quick', { ariaLabel: `Play ${game.title}`, title: 'Play' })),
+    element('h3', {}, game.title), element('p', { className: game.vr ? 'vr' : '' }, kind(game)));
 }
 
 // --- a game's own page ----------------------------------------------------------
 
+const blocks = () => element('div', { className: 'blocks', ariaHidden: 'true' }, ...Array.from({ length: 8 }, () => element('i')));
 function progress({ state: now, text, since, seen }) {
   if (now === 'failed') return element('div', { className: 'status failed', role: 'alert' }, element('strong', {}, seen ? 'It stopped' : 'It did not start'), element('p', {}, text ?? ''));
   if (now === 'running') return element('div', { className: 'status running', role: 'status' }, element('strong', {}, text ?? 'Running'));
   const clock = element('p', { className: 'clock', data: { since } });
   tick(clock);
-  return element('div', { className: 'status loading', role: 'status' }, element('div', { className: 'blocks', ariaHidden: 'true' }, ...Array.from({ length: 8 }, () => element('i'))), element('strong', {}, text ?? 'Starting'), clock);
+  return element('div', { className: 'status loading', role: 'status' }, blocks(), element('strong', {}, text ?? 'Starting'), clock);
 }
 function tick(clock) {
   const seconds = Math.floor((Date.now() - clock.dataset.since) / 1000);
@@ -111,10 +113,10 @@ function gamePage() {
     setTimeout(() => { delete remove.dataset.sure; remove.textContent = 'Remove'; remove.classList.remove('danger'); }, 5000);
   });
   const main = busy(game) ? button(now.state === 'loading' ? 'Cancel' : 'Stop', () => act('stop', game.id), 'wide')
-    : runs.ok ? button(now ? 'Try again' : 'Play', () => act('play', game.id), 'primary wide', { data: { focus: 'play' } })
+    : runs.ok ? button(now ? 'Try again' : [icon('play'), 'Play'], () => act('play', game.id), 'primary wide', { data: { focus: 'play' } })
       : button('Set up', () => go('frame'), 'primary wide');
   return [element('article', { className: 'game' },
-    button('Back to library', () => go('library'), 'back'),
+    button([icon('back'), 'Library'], () => go('library'), 'back', { ariaLabel: 'Back to library' }),
     picture(game),
     element('div', { className: 'about' },
       element('p', { className: `kind ${game.vr ? 'vr' : ''}` }, kind(game)),
@@ -146,12 +148,22 @@ const PLACES = [
   ['purchases', 'coral', 'Your itch.io library', 'What you bought or claimed. Needs you to sign in'],
 ];
 function discover() {
-  const input = element('input', { type: 'search', placeholder: 'Search itch.io', ariaLabel: 'Search itch.io', maxLength: 200, data: { focus: 'search' } });
+  const input = element('input', { type: 'search', placeholder: 'Search itch.io', ariaLabel: 'Search itch.io', maxLength: 200, value: sought, oninput: () => { sought = input.value; }, data: { focus: 'search' } });
   return [element('h1', {}, 'Discover'),
     element('form', { className: 'search', onsubmit: e => { e.preventDefault(); if (input.value.trim()) act('search', input.value.trim()); } }, input, element('button', { type: 'submit', className: 'primary' }, 'Search')),
     element('ul', { className: 'places' }, ...PLACES.map(([place, color, title, text]) => element('li', {},
       element('button', { type: 'button', data: { hue: color }, onclick: () => act('store', place) }, element('img', { src: `images/place-${place}.webp`, alt: '', draggable: false }), element('span', {}, element('strong', {}, title), element('small', {}, text)))))),
     element('p', { className: 'hint' }, 'Pick the download for Windows, Linux or Android (an APK file); all of them run here. Downloads install themselves.')];
+}
+
+/** Shown in place of itch.io while it has nothing to show. */
+function itchPage() {
+  const { failed, covered } = state.store;
+  if (failed) return [element('div', { className: 'waiting' }, element('h1', {}, 'itch.io did not open'),
+    element('p', {}, /DISCONNECTED|NAME_NOT_RESOLVED|NETWORK_CHANGED/.test(failed) ? 'This Frame seems to be offline. Check its Wi-Fi.' : 'The site may be down for a moment. Your installed games still work.'),
+    element('div', { className: 'actions' }, button('Try again', () => act('reload'), 'primary'), button('Go to library', () => go('library'))),
+    element('p', { className: 'hint' }, failed))];
+  return covered ? [element('div', { className: 'waiting', role: 'status' }, blocks(), element('p', {}, 'Opening itch.io'))] : [];
 }
 
 // --- the headset ------------------------------------------------------------------
@@ -163,7 +175,7 @@ function framePage() {
     state.steam === false && element('div', { className: 'status failed' }, element('strong', {}, 'Steam is not running'), element('p', {}, 'Games are started through Steam. Start it, then come back.')),
     element('ul', { className: 'runs' }, ...CAN.map(([k, title]) => {
       const { ok, via, missing } = state.runtimes[k];
-      return element('li', { className: ok ? 'ok' : '' }, element('i', { ariaHidden: 'true' }), element('strong', {}, title), element('span', {}, via === 'native' ? 'Run directly' : via),
+      return element('li', { className: ok ? 'ok' : '' }, element('i', { ariaHidden: 'true' }), element('strong', {}, title), element('span', {}, via === 'native' ? 'Run directly' : via[0].toUpperCase() + via.slice(1)),
         missing?.length > 0 && button('Install', () => act('installTools', k), 'primary'));
     })),
     element('dl', {}, element('dt', {}, 'Launcher'), element('dd', {}, app), element('dt', {}, 'System'), element('dd', {}, `${name} ${version} (${arch})`),
@@ -186,26 +198,26 @@ function glow(game) {
 
 function render() {
   if (!state) return;
-  const page = route.page;
+  const page = state.showing === 'store' ? 'itch' : route.page;
   // Drawn again only when something on it changed: covers keep moving and the focus stays.
-  const key = JSON.stringify([route, filter, state.games, state.activity, state.runtimes, page === 'frame' && [state.machine, state.steam]]);
+  const key = JSON.stringify([route, filter, state.games, state.activity, state.runtimes, page === 'frame' && [state.machine, state.steam], page === 'itch' && [state.store.failed, state.store.covered]]);
   if (key !== drawn) {
     drawn = key;
     const focused = document.activeElement?.dataset?.focus;
-    const content = { library, game: gamePage, discover, frame: framePage }[page]();
+    const content = { library, game: gamePage, discover, itch: itchPage, frame: framePage }[page]();
     $('#page').replaceChildren(...content.filter(Boolean));
-    $('#page').className = route.page;
+    $('#page').className = page;
     if (focused) document.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
-    glow(route.page === 'game' ? state.games.find(g => g.id === route.id) : route.page === 'library' ? recent(state.games)[0] : null);
+    glow(page === 'game' ? state.games.find(g => g.id === route.id) : page === 'library' ? recent(state.games)[0] : null);
   }
   const { showing, playing, store } = state, at = showing === 'store' ? 'itch' : showing === 'game' ? 'game' : route.page === 'game' ? 'library' : route.page;
   for (const tab of document.querySelectorAll('[data-page]')) if (tab.tagName === 'BUTTON') tab.setAttribute('aria-current', String(tab.dataset.page === at));
-  $('nav [data-page=itch]').hidden = !store.open;
   const gameTab = $('nav [data-page=game]');
   gameTab.hidden = !playing; gameTab.textContent = playing?.title ?? '';
-  $('#tools').replaceChildren(...(showing === 'store' ? [button('Back', () => act('back'), '', { disabled: !store.back }), button('Reload', () => act('reload')), ...(store.game ? [button('Add browser game', () => act('addWebGame'), 'primary')] : [])]
+  $('#tools').replaceChildren(...(showing === 'store' ? [button([icon('back'), 'Back'], () => act('back'), '', { disabled: !store.back }), button('Reload', () => act('reload')), ...(store.game ? [button('Add browser game', () => act('addWebGame'), 'primary')] : [])]
     : showing === 'game' ? [button('Full screen', () => act('fullscreen')), button('Close game', () => act('closeGame'), 'primary')] : []));
   $('#bar').classList.toggle('over', showing !== 'home');
+  $('#bar').classList.toggle('loading', showing === 'store' && store.loading && !store.covered);
 }
 
 const drawing = new Set();
@@ -240,9 +252,11 @@ function showDownloads(list) {
   });
 }
 
-const PAGES = { library: () => go('library'), discover: () => go('discover'), frame: () => go('frame'), itch: () => act('store'), game: () => act('resume') };
+const PAGES = { library: () => go('library'), discover: () => go('discover'), frame: () => go('frame'), itch: () => act('store', 'home'), game: () => act('resume') };
 for (const tab of document.querySelectorAll('button[data-page]')) tab.onclick = PAGES[tab.dataset.page];
 new ResizeObserver(([entry]) => act('bar', entry.borderBoxSize[0].blockSize)).observe($('#bar'));
+
+addEventListener('scroll', () => $('#bar').classList.toggle('scrolled', scrollY > 8), { passive: true });
 
 /** The arrow keys go to the nearest control in that direction, as a controller's do. */
 addEventListener('keydown', event => {
