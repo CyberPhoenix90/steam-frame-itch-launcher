@@ -27,6 +27,11 @@ These are not a public interface; a Steam update can change them. Developer Mode
   390 MB Windows folder. With an unknown name Steam refuses (`AppError_51` in `console_log.txt`). `compat_log.txt` lists the names.
 - **x86-64 Linux games work**, with the GPU. Public notes say they do not start; those used `SteamLinuxRuntime_4`, which
   is not installed. Runtime 3.0 (sniper) is, and Steam ties it to FEX.
+- **No tool starts a program directly on the system.** `SteamLinuxRuntime_4-arm64` (the name the developer kit uses) does so
+  for a moment after it is set; later Steam refuses it (`AppError_51`, "Tool 0 is unknown" in `compat_log.txt`). `native` is
+  refused at once. The launcher needs the system, as the containers have no `libgtk-3.so.0` and Electron ends without it. So
+  it uses the real ARM64 runtime, and `itch-frame.sh` leaves that container with
+  `steam-runtime-launch-client --alongside-steam --host -- PROGRAM`. Steam still sees the title as running.
 - Saves are in `steamapps/compatdata/<appid>`. Steam leaves that folder and custom artwork behind when a title is removed.
 - Games get an empty stdin. Their output is in `~/.local/share/Steam/logs/steam_output.log`.
 - Started from Steam's library, these titles show Steam's overlay with Resume while they load; it goes away once
@@ -94,6 +99,28 @@ launcher makes in the installed copy (`src/core/apk-adapt.js`) and then signs wi
 
 Open Saber 0.5.0 (Godot 4.3) needed the first two and was then played in the headset. WolfSharp 1.2026.10.17 (Godot 4.7, already
 with the standard loader) needed the third and then became the VR scene, started over SSH.
+
+### Flat games
+
+With `lepton-show-flatscreen` Lepton shows the whole Android screen (1920x1080), as on a tablet. Left alone, that is the
+home screen for 4 seconds (15 on a game's first start, while it is installed), then the game in a window with a title bar,
+and Android's buttons below it. What the launcher does about it:
+
+- **Window.** Lepton's Android opens every app as a floating window (`ActivityManagerService.startActivityAsUserWithFeature`
+  always asks for windowing mode 5). An app that cannot be resized gets the whole screen, so the launcher writes
+  `android:resizeableActivity="false"` into the manifest. Portrait games then stand upright in the middle.
+- **Buttons.** `setprop qemu.hw.mainkeys 1`, before Android's window manager starts.
+- **Home screen.** `com.android.launcher3` and System UI's `ImageWallpaper` are disabled once Android has booted. Before
+  that, `pm` upsets the installation and the container ends. The wallpaper can show for half a second.
+- `src/core/android-screen.sh` does the last two from outside with `podman exec`. It is in the title's launch options, so it
+  also works when the game is started from Steam's library.
+- Did not work: `policy_control` (ignored), `enable_freeform_support` (the feature is built in), killing System UI (restarts),
+  and `waydroid.active_apps`, which shows one app only: gamescope disconnects Lepton when it opens its second window.
+
+`gamescopectl screenshot FILE` with `GAMESCOPE_WAYLAND_DISPLAY=gamescope-0` saves what a flat game shows in the headset.
+
+### Changed games
+
 A changed APK no longer has its developer's signature; a game that checks it would notice. Lepton keeps Android's log
 of a game that ends early in `~/.local/share/Steam/logs/lepton-logcats/steamlaunch-<appid>/`.
 

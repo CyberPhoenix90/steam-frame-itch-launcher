@@ -15,14 +15,25 @@ const COMPAT = { windows: 'proton-stable', android: 'lepton', 'linux-x64': 'Stea
 // Proton silences Wine's own messages. These two kinds say which file is missing and where a game crashed.
 const WINE_SAYS = 'WINEDEBUG=-all,err+module,err+seh %command%';
 
+/** The launch options for a flat Android game. The script is kept with the games, which may outlive the launcher. */
+function screenOptions() {
+  const script = path.join(dataRoot, 'android-screen.sh');
+  fs.copyFileSync(path.join(import.meta.dirname, 'android-screen.sh'), `${script}.new`);
+  fs.chmodSync(`${script}.new`, 0o755);
+  fs.renameSync(`${script}.new`, script);
+  return `"${script}" %command%`;
+}
+
 /**
  * Puts a game into Steam's library as it is now. Its app id stays with the game: Steam files saves under it.
  * @returns {Promise<object>} the game's record, with that id
  */
 export async function putInSteam(game) {
+  game = library.fitScreen(game);
+  const options = game.kind === 'windows' ? WINE_SAYS : game.kind === 'android' && !game.vr ? screenOptions() : '';
   const appid = await steam.putTitle({
     appid: game.appid ?? null, name: game.title, program: path.join(game.directory, game.target),
-    vr: game.vr, options: game.kind === 'windows' ? WINE_SAYS : '', compatTool: COMPAT[game.kind],
+    vr: game.vr, options, compatTool: COMPAT[game.kind],
   });
   return appid === game.appid ? game : library.save({ ...library.get(game.id), appid });
 }

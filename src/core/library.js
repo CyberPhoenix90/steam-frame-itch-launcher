@@ -67,7 +67,14 @@ function markFlat(directory, flat) {
 export function setVr(id, vr) {
   const game = get(id);
   if (game.kind === 'android') markFlat(game.directory, !vr);
-  return save({ ...game, vr, vrChosen: true });
+  return fitScreen(save({ ...game, vr, vrChosen: true }));
+}
+
+/** Lets a flat Android game fill the screen. Games from older versions of the launcher may still need it. */
+export function fitScreen(game) {
+  if (game.kind !== 'android' || game.vr || game.fits) return game;
+  const done = adaptApk(path.join(game.directory, game.target), { flat: true });
+  return save({ ...game, fits: true, adapted: [...new Set([...game.adapted ?? [], ...done])] });
 }
 
 /** What a game that is installed again keeps: Steam files its saves under its app id. */
@@ -142,12 +149,12 @@ export async function installFile(file, source = {}) {
     if (target.kind === 'android' && before.vrChosen) markFlat(content, !before.vr);
     fs.rmSync(directory, { recursive: true, force: true });
     fs.renameSync(content, directory);
-    return save({
+    return fitScreen(save({
       id, title, kind: target.kind, target: target.path, directory, vr: target.vr, ...details,
       targets: targets.slice(0, 20).map(({ kind, path }) => ({ kind, path })),
       url: source.url ?? null, cover: source.cover ?? null, upload: source.upload ?? path.basename(file),
       installedAt: new Date().toISOString(), ...before,
-    });
+    }));
   } finally { fs.rmSync(staging, { recursive: true, force: true }); }
 }
 

@@ -12,7 +12,7 @@ process.env.ITCH_FRAME_STEAM_LOGS = path.join(temp, 'logs');
 fs.mkdirSync(process.env.ITCH_FRAME_STEAM_LOGS);
 process.env.ITCH_FRAME_XR_LOADER = path.join(temp, 'standard-loader.so');
 process.on('exit', () => fs.rmSync(temp, { recursive: true, force: true }));
-const { adaptApk, withoutClipboardCheck, withStartScreen } = await import('../src/core/apk-adapt.js');
+const { adaptApk, withFullScreen, withoutClipboardCheck, withStartScreen } = await import('../src/core/apk-adapt.js');
 const { findTargets, classifyFile } = await import('../src/core/detect.js');
 const { parseBinaryXml, startScreen } = await import('../src/core/apk.js');
 const { extract } = await import('../src/core/extract.js');
@@ -277,4 +277,15 @@ test('the start screen is marked where Lepton looks for it', () => {
     assert.equal(withStartScreen(after), null);
   }
   assert.equal(withStartScreen(binaryXml(['manifest', {}, ['application', {}, screen(LAUNCHER)]])), null);
+});
+
+test('a flat Android game says it fills the screen', () => {
+  const app = own => binaryXml(['manifest', { package: 'x' }, ['application', { label: 'L' }, screen(LAUNCHER), ['activity', { name: 'a.Other', ...own }]]]);
+  const said = xml => parseBinaryXml(xml).filter(e => 'resizeableActivity' in e.attributes).map(e => [e.name, e.attributes.resizeableActivity]);
+  const after = withFullScreen(app({}));
+  assert.deepEqual(said(after), [['application', 0]]);
+  assert.equal(after.readUInt32LE(4), after.length);
+  assert.equal(parseBinaryXml(after)[1].attributes.label, 'L');
+  assert.equal(withFullScreen(after), null);
+  assert.equal(startScreen(parseBinaryXml(withStartScreen(withFullScreen(binaryXml(['manifest', {}, ['application', {}, screen(INFO)]]))))).ready, true);
 });
